@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Birthday Gift for Nguyen</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Arial', sans-serif; }
+  
+  .gift { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 220px; height: 180px; background: linear-gradient(#ff7eb9, #ff65a3); border-radius: 18px; font-size: 80px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 100; transition: opacity 0.8s; }
+  .gift.fade { opacity: 0; pointer-events: none; }
+
+  .cake { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 200px; height: 200px; cursor: pointer; z-index: 90; transition: opacity 1s; }
+  .hidden { display: none; }
+  .layer { position: absolute; left: 50%; transform: translateX(-50%); border-radius: 10px; background: linear-gradient(#ffe0ec, #ffb6c1); }
+  .bottom { width: 160px; height: 50px; bottom: 0; }
+  .middle { width: 120px; height: 40px; bottom: 50px; }
+  .top { width: 80px; height: 35px; bottom: 90px; }
+  .candle { position: absolute; bottom: 125px; left: 50%; transform: translateX(-50%); width: 12px; height: 40px; background: #fff; border-radius: 3px; }
+  .flame { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); width: 16px; height: 22px; background: radial-gradient(circle, #ffeb3b, #ff9800, transparent); border-radius: 50%; animation: flicker .1s infinite alternate; }
+  
+  @keyframes flicker { to { opacity: 0.7; transform: translateX(-50%) scale(1.1); } }
+
+  canvas { position: fixed; inset: 0; pointer-events: none; }
+  #rainCanvas { z-index: 1; }
+  #morph { z-index: 10; }
+  #heartCanvas { z-index: 5; display: none; }
+</style>
+</head>
+<body>
+
+<div class="gift" id="gift">🎁</div>
+<div class="cake hidden" id="cake">
+  <div class="layer bottom"></div>
+  <div class="layer middle"></div>
+  <div class="layer top"></div>
+  <div class="candle"><div class="flame" id="flame"></div></div>
+</div>
+
+<canvas id="rainCanvas"></canvas>
+<canvas id="morph"></canvas>
+<canvas id="heartCanvas"></canvas>
+
+<script>
+const rainCanvas = document.getElementById("rainCanvas");
+const rctx = rainCanvas.getContext("2d");
+const morph = document.getElementById("morph");
+const mctx = morph.getContext("2d");
+const hCanvas = document.getElementById("heartCanvas");
+const hctx = hCanvas.getContext("2d");
+
+function resize() {
+  rainCanvas.width = morph.width = hCanvas.width = window.innerWidth;
+  rainCanvas.height = morph.height = hCanvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+// 1. LOGIC CHUYỂN CẢNH
+document.getElementById("gift").onclick = function() {
+  this.classList.add("fade");
+  setTimeout(() => {
+    this.style.display = "none";
+    document.getElementById("cake").classList.remove("hidden");
+  }, 800);
+};
+
+document.getElementById("cake").onclick = function() {
+document.getElementById("flame").style.display = "none";
+  setTimeout(() => {
+    this.style.opacity = "0";
+    setTimeout(() => {
+      this.style.display = "none";
+      startRain(); 
+      runMasterSequence(); 
+    }, 1000);
+  }, 500);
+};
+
+// 2. MƯA CHỮ MATRIX (TỐC ĐỘ CHẬM VỪA PHẢI)
+let streams = [];
+const pinkPalette = ["#FF1493", "#FF69B4", "#FFB6C1", "#FFC0CB", "#FF007F"];
+
+function startRain() {
+  const columns = Math.floor(rainCanvas.width / 20);
+  for (let i = 0; i < columns; i++) {
+    streams.push({
+      x: i * 20,
+      y: Math.random() * -rainCanvas.height,
+      speed: 1.5 + Math.random() * 1.5, // Chậm lại một chút so với bản trước
+      word: i % 2 === 0 ? "HAPPY" : "BIRTHDAY",
+      color: pinkPalette[Math.floor(Math.random() * pinkPalette.length)]
+    });
+  }
+  animateRain();
+}
+
+function animateRain() {
+  rctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+  rctx.fillRect(0, 0, rainCanvas.width, rainCanvas.height);
+  rctx.font = "bold 13px Arial";
+  streams.forEach(s => {
+    rctx.fillStyle = s.color;
+    for (let i = 0; i < 22; i++) {
+        rctx.fillText(s.word[i % s.word.length], s.x, s.y + (i * 18));
+    }
+    s.y += s.speed;
+    if (s.y > rainCanvas.height) s.y = -400;
+  });
+  requestAnimationFrame(animateRain);
+}
+
+// 3. ĐẾM NGƯỢC (MẬT ĐỘ HẠT DÀY ĐỂ NHÌN RÕ CHỮ)
+function morphText(text, isFast, callback) {
+  const particles = [];
+  const tempCanvas = document.createElement("canvas");
+  const tctx = tempCanvas.getContext("2d");
+  tempCanvas.width = morph.width; tempCanvas.height = morph.height;
+  
+  let fSize = isFast ? Math.min(morph.width / 5, 120) : Math.min(morph.width / 14, 50); 
+  tctx.font = `bold ${fSize}px Arial`;
+  tctx.textAlign = "center"; tctx.textBaseline = "middle";
+  tctx.fillStyle = "white";
+  tctx.fillText(text, morph.width/2, morph.height/2);
+
+  const data = tctx.getImageData(0, 0, morph.width, morph.height).data;
+  // Giảm bước nhảy (y += 2, x += 2) để tăng mật độ hạt lên gấp 4 lần bản trước
+  for (let y = 0; y < morph.height; y += 2) { 
+    for (let x = 0; x < morph.width; x += 2) {
+      if (data[(y * morph.width + x) * 4 + 3] > 128) {
+        particles.push({ x: Math.random() * morph.width, y: Math.random() * morph.height, tx: x, ty: y });
+      }
+    }
+  }
+
+  let frame = 0;
+  function draw() {
+    mctx.clearRect(0, 0, morph.width, morph.height);
+    particles.forEach(p => {
+      p.x += (p.tx - p.x) * 0.15;
+      p.y += (p.ty - p.y) * 0.15;
+      mctx.fillStyle = "#FFB6C1"; 
+      mctx.fillRect(p.x, p.y, 1.5, 1.5); // Hạt nhỏ hơn nhưng dày hơn
+    });
+    if (frame++ < 55) requestAnimationFrame(draw); 
+    else { 
+        setTimeout(() => {
+            mctx.clearRect(0,0, morph.width, morph.height); 
+            callback();
+        }, isFast ? 600 : 1300); 
+    }
+  }
+  draw();
+}
+
+function runMasterSequence() {
+  morphText("3", true, () => {
+    morphText("2", true, () => {
+      morphText("1", true, () => {
+  morphText("CHÚC MỪNG SINH NHẬT", false, () => {
+          morphText("28-01-2026", false, () => {
+            showHeart();
+          });
+        });
+      });
+    });
+  });
+}
+
+// 4. TRÁI TIM SIÊU DÀY (HẠT TRÔI TRONG VIỀN)
+function pointOnHeart(t) {
+  return {
+    x: 160 * Math.pow(Math.sin(t), 3),
+    y: -(130 * Math.cos(t) - 50 * Math.cos(2 * t) - 20 * Math.cos(3 * t) - 10 * Math.cos(4 * t)) 
+  };
+}
+
+let hearts = [];
+const heartSettings = {
+  rate: 1600, // Mật độ hạt cực cao cho trái tim
+  life: 2.2
+};
+
+function showHeart() {
+  hCanvas.style.display = "block";
+  let last = Date.now();
+
+  function render() {
+    requestAnimationFrame(render);
+    let now = Date.now();
+    let dt = (now - last) / 1000;
+    last = now;
+
+    hctx.clearRect(0, 0, hCanvas.width, hCanvas.height);
+    const cx = hCanvas.width / 2;
+    const cy = hCanvas.height / 2; 
+
+    let beat = Math.sin(now * 0.007);
+    let pulse = 1 + (beat > 0 ? beat * 0.12 : beat * 0.04);
+
+    let count = heartSettings.rate * dt;
+    for(let i=0; i<count; i++) {
+      let t = Math.random() * Math.PI * 2;
+      let pos = pointOnHeart(t);
+      hearts.push({
+        x: cx + pos.x * pulse,
+        y: cy + pos.y * pulse,
+        vx: (Math.random() - 0.5) * 40, 
+        vy: (Math.random() - 0.5) * 40,
+        age: 0
+      });
+    }
+
+    hearts = hearts.filter(p => p.age < heartSettings.life);
+    hearts.forEach(p => {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.age += dt;
+      let alpha = 1 - p.age / heartSettings.life;
+      hctx.fillStyle = `rgba(255, 20, 147, ${alpha})`;
+      hctx.beginPath();
+      hctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2);
+      hctx.fill();
+    });
+
+    hctx.save();
+    hctx.shadowBlur = 25;
+    hctx.shadowColor = "#FF1493";
+    hctx.fillStyle = "#FFB6C1"; 
+    hctx.font = "italic bold 28px Arial";
+    hctx.textAlign = "center";
+    hctx.textBaseline = "middle";
+    hctx.fillText("GỬI BẠN NGUYÊN", cx, cy);
+    hctx.restore();
+  }
+  render();
+}
+</script>
+</body>
+</html>
